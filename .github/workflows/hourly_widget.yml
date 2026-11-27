@@ -1,0 +1,29 @@
+name: Hourly Market Summary
+
+on:
+  schedule:
+    # Запуск в 00 минут каждого часа (по UTC)
+    - cron: '0 * * * *'
+  # Позволяет запускать скрипт вручную кнопкой для проверки
+  workflow_dispatch:
+
+jobs:
+  send-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests yfinance
+
+      - name: Run report script
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python hourly_report.py

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Биржевой виджет</title>
+    <!-- Подключаем официальный SDK Telegram -->
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #121212);
+            --text-color: var(--tg-theme-text-color, #ffffff);
+            --card-bg: var(--tg-theme-secondary-bg-color, #1e1e1e);
+            --hint-color: var(--tg-theme-hint-color, #888888);
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 12px;
+        }
+        .header {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .moex-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .ticker-title { font-size: 16px; font-weight: 700; }
+        .ticker-sub { font-size: 12px; color: var(--hint-color); }
+        .price-box { text-align: right; }
+        .price-val { font-size: 18px; font-weight: 700; }
+        .price-change { font-size: 13px; font-weight: 600; margin-top: 2px; }
+        .green { color: #00c853; }
+        .red { color: #ff3d00; }
+        .chart-container {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            overflow: hidden;
+            height: 460px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <span>📊 Рынки онлайн</span>
+        <span id="update-time" style="font-size: 12px; color: var(--hint-color);">Загрузка...</span>
+    </div>
+
+    <!-- Карточка индекса Мосбиржи (данные напрямую с MOEX ISS) -->
+    <div class="moex-card">
+        <div>
+            <div class="ticker-title">🇷🇺 IMOEX</div>
+            <div class="ticker-sub">Индекс МосБиржи</div>
+        </div>
+        <div class="price-box">
+            <div class="price-val" id="moex-price">—</div>
+            <div class="price-change" id="moex-change">0.00%</div>
+        </div>
+    </div>
+
+    <!-- Интерактивный виджет графиков США (S&P 500, NASDAQ, NYSE) -->
+    <div class="chart-container">
+        <div class="tradingview-widget-container" style="height:100%;width:100%">
+            <div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div>
+            <script type="text/javascript" src="https://tradingview.com" async>
+            {
+                "colorTheme": "dark",
+                "dateRange": "1D",
+                "showChart": true,
+                "locale": "ru",
+                "width": "100%",
+                "height": "100%",
+                "largeChartUrl": "",
+                "isTransparent": true,
+                "showSymbolLogo": true,
+                "showFloatingTooltip": true,
+                "tabs": [
+                    {
+                        "title": "Индексы США",
+                        "symbols": [
+                            { "s": "FOREXCOM:SPXUSD", "d": "S&P 500" },
+                            { "s": "FOREXCOM:NSXUSD", "d": "NASDAQ 100" },
+                            { "s": "INDEX:NYA", "d": "NYSE Composite" }
+                        ]
+                    }
+                ]
+            }
+            </script>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram Mini App
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Раскрываем на весь экран
+
+        async function fetchMoex() {
+            try {
+                const res = await fetch('https://moex.com');
+                const data = await res.json();
+                const cols = data.marketdata.columns;
+                const row = data.marketdata.data[0];
+
+                const price = row[cols.indexOf('CURRENTVALUE')];
+                const change = row[cols.indexOf('LASTCHANGEPRC')];
+
+                if (price !== null) {
+                    document.getElementById('moex-price').innerText = price.toLocaleString('ru-RU', { minimumFractionDigits: 2 });
+                    const changeEl = document.getElementById('moex-change');
+                    const sign = change >= 0 ? '+' : '';
+                    changeEl.innerText = `${sign}${change.toFixed(2)}%`;
+                    changeEl.className = 'price-change ' + (change >= 0 ? 'green' : 'red');
+                }
+                const now = new Date();
+                document.getElementById('update-time').innerText = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            } catch (e) {
+                console.error('Ошибка MOEX:', e);
+            }
+        }
+
+        fetchMoex();
+        setInterval(fetchMoex, 15000); // Обновление IMOEX каждые 15 секунд
+    </script>
+</body>
+</html>
